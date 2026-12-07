@@ -31,9 +31,9 @@ Aucune autre bibliothèque n'est nécessaire : le logiciel n'utilise que Python 
 
 | Pour… | Windows | Linux / macOS |
 |---|---|---|
-| Essayer le réseau de démonstration (sans matériel) | `essayer_la_demo.bat` | `./essayer_la_demo.sh` |
-| Préparer son réseau sans matériel (Z21 simulée) | `lancer_simulation.bat` | `./lancer_simulation.sh` |
-| Piloter le vrai réseau | `lancer.bat` | `./lancer.sh` |
+| Essayer le réseau de démonstration (sans matériel) | `essayer_la_demo.bat` | `sh essayer_la_demo.sh` |
+| Préparer son réseau sans matériel (Z21 simulée) | `lancer_simulation.bat` | `sh lancer_simulation.sh` |
+| Piloter le vrai réseau | `lancer.bat` | `sh lancer.sh` |
 
 Le navigateur s'ouvre tout seul sur <http://localhost:8080> (la démonstration sur <http://localhost:8081>).
 Depuis une tablette ou un téléphone du même réseau local : `http://<adresse-du-PC>:8080`.
