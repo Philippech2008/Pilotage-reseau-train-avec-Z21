@@ -1,0 +1,107 @@
+{
+ "Gare voie 1": {
+  "A": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ },
+ "Gare voie 2": {
+  "A": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ },
+ "Canton Nord-Est": {
+  "A": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ },
+ "Canton Est": {
+  "A": {
+   "arret": 170,
+   "ralenti": 70,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 170,
+   "ralenti": 70,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ },
+ "Dépôt": {
+  "A": {
+   "arret": 170,
+   "ralenti": 70,
+   "rampe": 100
+  },
+  "B": {
+   "arret": null,
+   "ralenti": null,
+   "rampe": null
+  },
+  "vmax": null,
+  "flags": [],
+  "note": "impasse : arrêt avant le heurtoir (sens A)"
+ },
+ "Canton Sud": {
+  "A": {
+   "arret": 370,
+   "ralenti": 270,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 370,
+   "ralenti": 270,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ },
+ "Canton Ouest": {
+  "A": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "B": {
+   "arret": 220,
+   "ralenti": 120,
+   "rampe": 100
+  },
+  "vmax": null,
+  "flags": [],
+  "note": ""
+ }
+}
