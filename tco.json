@@ -1,0 +1,33 @@
+{
+ "version": 2,
+ "grid": {
+  "x0": 0,
+  "y0": 0,
+  "s": 20
+ },
+ "pages": [
+  {
+   "id": "P1",
+   "name": "Page 1",
+   "cols": 100,
+   "rows": 50,
+   "bg": null
+  }
+ ],
+ "cantons": [],
+ "turnouts": [],
+ "tjd": [],
+ "tracks": [],
+ "renvois": [],
+ "butoirs": [],
+ "textes": [],
+ "links": {},
+ "links_manuels": {
+  "ajouts": [],
+  "suppr": []
+ },
+ "image": {
+  "w": 2000,
+  "h": 1000
+ }
+}

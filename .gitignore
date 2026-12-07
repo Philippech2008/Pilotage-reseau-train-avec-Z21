@@ -1,0 +1,7 @@
+# Fichiers crees par l'application
+__pycache__/
+*.pyc
+*.tmp
+sauvegardes/
+web/fonds/
+demo/

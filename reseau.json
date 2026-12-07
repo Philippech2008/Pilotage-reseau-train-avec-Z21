@@ -1,0 +1,16 @@
+{
+ "z21": {
+  "ip": "192.168.0.111",
+  "port": 21105,
+  "turnout_offset": -1,
+  "probe": true,
+  "traction": {
+   "actif": false,
+   "ip": "192.168.0.112",
+   "port": 21105
+  }
+ },
+ "locos": [],
+ "turnouts": [],
+ "blocks": []
+}
