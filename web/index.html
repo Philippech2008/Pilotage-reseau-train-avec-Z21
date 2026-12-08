@@ -136,7 +136,7 @@ pre{white-space:pre-wrap;font-size:12px;margin:0}input[type=search]{width:100%;p
 </main>
 <script src="/tco_dessin.js"></script>
 <script>
-const PAGE_VERSION="3.59";   // doit correspondre a APP_VERSION dans app.py
+const PAGE_VERSION="3.60";   // doit correspondre a APP_VERSION dans app.py
 const $=s=>document.querySelector(s);let CFG,S={locos:{},turnouts:{},blocks:{},invert:{},occ:{},trains:{},approche:{armes:{},en_cours:{}}};
 const api=(p,b)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on')});
