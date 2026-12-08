@@ -16,7 +16,7 @@ from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.59"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.60"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -301,7 +301,8 @@ class App:
         elif kind == "power":
             with self.lock:
                 self.power_t = d["state"]; self.addlog("Voie (traction) : " + d["state"])
-            if d["state"] != "on": self.on_event("power", state=d["state"])        # coupure cote traction : on arrete tout comme sur la principale
+            if d["state"] != "on": self.on_event("power", state=d["state"])
+            elif getattr(self, "_zero_pending", False): self._zero_pending = False; self.zero_all("retour du courant (traction)", 0)        # coupure cote traction : on arrete tout comme sur la principale
         elif kind == "system":
             with self.lock:
                 st = d["state"]; self.power_t = "short" if st & 4 else ("off" if st & 2 else "on")
@@ -315,8 +316,10 @@ class App:
                 if d["up"]: self.init_until = time.time() + 15.0; threading.Thread(target=self._init_seq, daemon=True).start()
             elif kind == "power":
                 self.power = d["state"]; self.addlog("Voie : " + d["state"])
-                if d["state"] != "on": self.eta.abort("voie coupée"); self.fre.abort("voie coupée"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
+                if d["state"] == "on" and getattr(self, "_zero_pending", False): self._zero_pending = False; self.zero_all("retour du courant", 0)
+                if d["state"] != "on": self.zero_all("voie coupée"); self.eta.abort("voie coupée"); self.fre.abort("voie coupée"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
             elif kind == "estop":
+                if not self.estop: self.zero_all("arrêt d’urgence")
                 self.estop = True; self.addlog("Arrêt d’urgence actif"); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
             elif kind == "system":
                 st = d["state"]
@@ -915,6 +918,23 @@ class App:
                 if q["id"] == rid: q["name"] = name or None; q["check"] = 0
             json.dump(self.tco, open(self.tcopath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
+    def zero_all(self, why, delay=0.3):
+        """Remet a 0 la vitesse memorisee de TOUTES les locos (Z21 de traction) : sans cela la Z21 renvoie
+        leur dernier cran au retour du courant et les trains repartent seuls. Locos en mouvement d'abord."""
+        self._zero_pending = True
+        if delay and time.time() - getattr(self, "_zero_t", 0) < 2: return      # deja demande (bouton puis confirmation de la Z21)
+        self._zero_t = time.time()
+        def run():
+            time.sleep(delay)
+            addrs = {l["addr"] for l in self.cfg.get("locos", [])} | set(self.locos)
+            moving = [a for a in addrs if (self.locos.get(a) or {}).get("speed")]
+            for a in moving + [a for a in addrs if a not in moving]:
+                try: self.zt.drive(a, 0, (self.locos.get(a) or {}).get("forward", True))
+                except Exception: pass
+                time.sleep(0.02)
+            self.addlog("Vitesse de toutes les locos remise à 0 (%s)" % why)
+        threading.Thread(target=run, daemon=True).start()
+
     def post(self, path, b):
         if path == "/api/power":
             self.z.power(bool(b["on"]))
@@ -922,7 +942,7 @@ class App:
         elif path == "/api/stop":
             self.zt.stop()                                # traction d'abord : c'est elle qui fait rouler les trains
             if self.zt is not self.z: self.z.stop()
-            self.addlog("ARRÊT D’URGENCE envoyé"); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
+            self.addlog("ARRÊT D’URGENCE envoyé"); self.zero_all("arrêt d’urgence"); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
         elif path == "/api/loco": self._loco(b)
         elif path == "/api/turnout":
             why = self.turnout_lock(b["id"], None) if not b.get("force") else None
