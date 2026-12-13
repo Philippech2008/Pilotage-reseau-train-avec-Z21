@@ -8,7 +8,7 @@ Chaque écran rappelle aussi son mode d'emploi en petits caractères : en cas de
 1. [Principes](#1-principes)
 2. [Lancer le logiciel](#2-lancer-le-logiciel)
 3. [Mettre en service un nouveau réseau](#3-mettre-en-service-un-nouveau-réseau)
-4. [Les onglets](#4-les-onglets) : [Conduite](#conduite) · [TCO](#tco) · [Aiguilles](#aiguilles) · [Cantons](#cantons) · [Mesures](#mesures) · [Trajets](#trajets) · [Séquences](#séquences) · [Marqueurs](#marqueurs) · [Locos](#locos) · [Signaux](#signaux) · [Actions](#actions) · [Éditeur](#éditeur) · [Réseau](#réseau) · [Journal](#journal)
+4. [Les onglets](#4-les-onglets) : [Conduite](#conduite) · [TCO](#tco) · [Aiguilles](#aiguilles) · [Cantons](#cantons) · [Mesures](#mesures) · [Trajets](#trajets) · [Séquences](#séquences) · [Horaires](#horaires) · [Marqueurs](#marqueurs) · [Locos](#locos) · [Signaux](#signaux) · [Actions](#actions) · [Éditeur](#éditeur) · [Réseau](#réseau) · [Journal](#journal)
 5. [Sauvegarde, mise à jour, fichiers](#5-sauvegarde-mise-à-jour-fichiers)
 6. [Dépannage](#6-dépannage)
 
@@ -104,7 +104,7 @@ On y trouve aussi l'**étalonnage de la vitesse** et **du freinage** (voir [Loco
 
 **Lancer un trajet** : choisir la loco (posée sur le réseau), l'**arrivée** (un canton ou une gare), éventuellement le **départ** (sinon sa position actuelle), le **sens de départ** (automatique, vers A, vers B), un canton par lequel **passer** obligatoirement, la vitesse. Le logiciel cherche le chemin, positionne les aiguilles, réserve les cantons au fur et à mesure, s'arrête avant un canton occupé et repart quand il se libère, puis s'arrête au marqueur d'arrivée. **Enregistrer** garde le trajet pour le relancer ou l'utiliser dans une séquence.
 
-**Avant le départ** : délai, annonce en gare, sifflet du contrôleur, corne… exécutés avant que le train ne s'ébranle.
+**Avant le départ / à l'arrivée** : délai, annonce en gare, sifflet du contrôleur, corne… exécutés avant que le train ne s'ébranle (en secondes après le lancement), et actions **à l'arrivée** (en secondes après l'arrêt). Chaque action est une fonction de la loco, en impulsion, marche ou arrêt. « ✎ Autre action… » crée une action à **libellé libre** (éclairage cabine, éclairage compartiment voyageurs…) : elle rejoint le catalogue de l'onglet Actions et son n° de fonction est demandé pour la loco choisie. La case « Arrêter à l'arrivée les fonctions mises en marche avant le départ » éteint automatiquement à l'arrivée ce qui a été allumé au départ.
 
 **Inertie logicielle** : durée pour passer de 0 à 100 km/h et de 100 à 0 km/h (0 = désactivée), pour des démarrages et des changements d'allure progressifs. « Anticiper les ralentissements » commence à freiner assez tôt pour être à la bonne vitesse en entrant dans un canton limité.
 
@@ -121,6 +121,17 @@ Une **séquence** enchaîne pour une loco des trajets enregistrés, des **pauses
 Une **animation** lance d'un seul bouton plusieurs séquences cochées (une par loco) : plusieurs trains circulent en même temps, le logiciel gérant les croisements et les attentes.
 
 **Tout arrêter** stoppe toutes les séquences et tous les trajets.
+
+### Horaires
+
+Une **table horaire** lance des trajets ou des séquences à une **heure virtuelle**, sur une horloge accélérée, pour une exploitation « comme en vrai ».
+
+- **Préparer une table** : chaque départ a une heure, une loco, un trajet enregistré ou une séquence, et un libellé facultatif (« Omnibus 4521 »). Pour une séquence, la loco proposée est la sienne, mais on peut en choisir une autre. On peut créer plusieurs tables, les dupliquer, les supprimer.
+- **Horloge** : choisir la table, l'heure de début et l'accélération (×6 : une heure virtuelle passe en 10 minutes réelles), puis **▶ Démarrer**. L'heure virtuelle s'affiche en permanence dans l'en-tête (un clic dessus ouvre l'onglet). **⏸ Pause / Reprendre**, **⏹ Arrêter l'horloge** (les trains déjà partis continuent). L'accélération peut être changée en marche.
+- **À l'heure** : si le trajet a des actions avant le départ, elles commencent assez tôt pour que le train s'ébranle à l'heure exacte.
+- **Retards** : un train qui ne peut pas partir (loco absente du canton de départ, trajet précédent pas fini, loco prise par une séquence…) est retenté toutes les 3 s et prend du retard. Au-delà du **retard maximal** (30 min virtuelles par défaut), il est **supprimé**. Un train qui part mais attend en route qu'un canton se libère n'est pas concerné : c'est le trajet qui gère l'attente.
+- **Tableau des départs** : heure, train, loco, état (prévu, retard N min, parti à l'heure / +N min, arrivé, terminée, annulé, interrompu, supprimé).
+- Les départs antérieurs à l'heure de début sont ignorés. Les pauses des séquences restent en temps réel. L'horloge se met en **pause** sur arrêt d'urgence ou coupure de la voie, et s'**arrête** après le dernier train. Tout est noté au Journal.
 
 ### Marqueurs
 
@@ -197,7 +208,7 @@ Toute la configuration est dans des fichiers JSON du dossier du logiciel :
 | `tco.json` | Dessin du TCO et liaisons |
 | `marqueurs.json`, `gares.json` | Points d'arrêt, gares |
 | `vitesses.json`, `freinage.json`, `inertie.json` | Courbes de vitesse, freinage, inertie |
-| `trajets.json`, `sequences.json` | Trajets et séquences enregistrés |
+| `trajets.json`, `sequences.json`, `horaires.json` | Trajets, séquences et tables horaires |
 | `signaux.json`, `actions.json` | Signaux, marqueurs d'action |
 | `distances.json`, `longueurs*.json` | Mesures et longueurs des cantons |
 | `trains.json`, `longueur_wagons.json`, `types_train.json`, `cote_wagons.json` | Trains posés et composition |

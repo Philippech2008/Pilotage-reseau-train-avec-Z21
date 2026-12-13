@@ -11,6 +11,7 @@ Logiciel de pilotage de réseau de train miniature pour centrale **Roco / Fleisc
 - **Conduite manuelle** : pupitres de locos (vitesse en km/h réels, sens, fonctions F0–F28).
 - **Trajets automatiques** : recherche du chemin, positionnement des aiguilles, réservation des cantons, ralentissement et arrêt précis au marqueur, arrêt avant un canton occupé, gares à plusieurs voies, prise en compte de la longueur du train, inertie logicielle, actions avant le départ (délai, annonce, sifflet…).
 - **Séquences et animations** : enchaînements de trajets, pauses, choix au hasard, boucles, plusieurs trains en même temps.
+- **Table horaire** : départs de trajets et de séquences à heure fixe sur une horloge accélérée, avec gestion des retards et tableau des départs.
 - **Étalonnage des locos** : courbe de vitesse (avant / arrière) et freinage, mesurés automatiquement sur un circuit d'étalonnage paramétrable.
 - **Mesure automatique des longueurs** de cantons.
 - **Signaux à 3 feux** automatiques, **marqueurs d'action** (sifflet, cloche… à un point donné d'un canton).
@@ -31,9 +32,9 @@ Aucune autre bibliothèque n'est nécessaire : le logiciel n'utilise que Python 
 
 | Pour… | Windows | Linux / macOS |
 |---|---|---|
-| Essayer le réseau de démonstration (sans matériel) | `essayer_la_demo.bat` | `sh essayer_la_demo.sh` |
-| Préparer son réseau sans matériel (Z21 simulée) | `lancer_simulation.bat` | `sh lancer_simulation.sh` |
-| Piloter le vrai réseau | `lancer.bat` | `sh lancer.sh` |
+| Essayer le réseau de démonstration (sans matériel) | `essayer_la_demo.bat` | `./essayer_la_demo.sh` |
+| Préparer son réseau sans matériel (Z21 simulée) | `lancer_simulation.bat` | `./lancer_simulation.sh` |
+| Piloter le vrai réseau | `lancer.bat` | `./lancer.sh` |
 
 Le navigateur s'ouvre tout seul sur <http://localhost:8080> (la démonstration sur <http://localhost:8081>).
 Depuis une tablette ou un téléphone du même réseau local : `http://<adresse-du-PC>:8080`.

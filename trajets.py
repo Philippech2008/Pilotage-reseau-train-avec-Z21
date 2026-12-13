@@ -85,6 +85,7 @@ class Trajets:
     def __init__(self, env, appr):
         self.env, self.appr = env, appr
         self.runs = {}                # train -> run
+        self.post = []                # actions a l'arrivee programmees : [(heure, train, action, mode, duree)]
         self.reserved = {}            # canton -> train
         self.res = {}                 # train -> (statut, numero) du dernier trajet termine (ok / fail / cancel)
         self.serial = 0
@@ -143,8 +144,12 @@ class Trajets:
         self._prepare(run)
         e.addlog("%s : trajet %s → %s%s par %s (%d aiguille(s)), départ vers le sens %s, loco en marche %s" % (
             train, start, dest, " (gare %s)" % gare if gare else "", " > ".join(path[1:-1]) or "—", len(req), "A" if me_out == 1 else "B", "avant" if avant else "arrière"))
-        if run["pre"]:
-            e.addlog("%s : départ dans %g s%s" % (train, run["pre"]["delai"], (" ; avant le départ : " + ", ".join("%s à %g s" % (a["action"], a["t"]) for a in run["pre"]["actions"])) if run["pre"]["actions"] else ""))
+        pr = run["pre"]
+        if pr and (pr["delai"] or pr["actions"]):
+            e.addlog("%s : départ dans %g s%s" % (train, pr["delai"], (" ; avant le départ : " + ", ".join("%s à %g s" % (a["action"], a["t"]) for a in pr["actions"])) if pr["actions"] else ""))
+        if pr and (pr.get("fin") or pr.get("eteindre")):
+            e.addlog("%s : à l’arrivée : %s" % (train, ", ".join(["%s %s à %g s" % (a["action"], {"on": "marche", "off": "arrêt"}.get(a["mode"], "impulsion"), a["t"]) for a in pr.get("fin") or []]
+                                                          + (["arrêt des fonctions mises en marche au départ"] if pr.get("eteindre") else []))))
         return None
 
     def _pre_tick(self, run, now):
@@ -191,6 +196,11 @@ class Trajets:
     # ---- boucle -------------------------------------------------------------
     def tick(self, now):
         e = self.env
+        if self.post:
+            act = getattr(e, "act", None)
+            for p in sorted([x for x in self.post if x[0] <= now], key=lambda x: x[0]):
+                self.post.remove(p)
+                if act: act.fire(p[1], p[2], p[3], p[4], why="(à l’arrivée)")
         for train in list(self.runs):
             run = self.runs.get(train)
             if not run: continue
@@ -510,7 +520,21 @@ class Trajets:
 
     def _finish(self, train, msg):
         run = self.runs.pop(train, None); self._release(train)
-        if run: self.last[train] = "terminé : " + msg; self.env.addlog("%s : trajet %s" % (train, msg)); self._res(train, "ok")
+        if run: self.last[train] = "terminé : " + msg; self.env.addlog("%s : trajet %s" % (train, msg)); self._res(train, "ok"); self._post_arrivee(run)
+
+    def _post_arrivee(self, run):
+        """A l'arrivee : actions programmees (t s apres l'arret) et, si demande, arret des fonctions mises en marche avant le depart."""
+        pre = run.get("pre")
+        if not pre: return
+        now = time.time(); t = run["train"]; fin = pre.get("fin") or []
+        if pre.get("eteindre"):
+            deja = {a["action"] for a in fin}             # une action reglee explicitement a l'arrivee l'emporte
+            etat = {}
+            for a in pre.get("actions") or []:
+                if a["mode"] in ("on", "off"): etat[a["action"]] = a["mode"]
+            for a, m in etat.items():
+                if m == "on" and a not in deja: self.post.append((now, t, a, "off", 0))
+        for a in fin: self.post.append((now + a["t"], t, a["action"], a["mode"], a["duree"]))
 
     def _fail(self, train, msg):
         self.appr.cancel(train); self.env.stop(train)
