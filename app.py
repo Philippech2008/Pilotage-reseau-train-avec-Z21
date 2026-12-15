@@ -17,7 +17,7 @@ from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.63"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.65"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -955,10 +955,14 @@ class App:
         elif path == "/api/turnout":
             why = self.turnout_lock(b["id"], None) if not b.get("force") else None
             if why: return "Aiguille verrouillée : " + why + "."
+            o = self.traj.owner(b["id"])
+            if o and not b.get("force"): return "Aiguille verrouillée : elle est réservée pour le trajet en cours de %s." % o
             self.tq.put((self.tbyid[b["id"]], b["pos"]))
         elif path == "/api/turnouts/normal":
-            for t in self.cfg["turnouts"]: self.tq.put((t, t["normal"]))
-            self.addlog("Toutes les aiguilles en position normale")
+            pris = [t["id"] for t in self.cfg["turnouts"] if self.traj.owner(t["id"])]
+            for t in self.cfg["turnouts"]:
+                if t["id"] not in pris: self.tq.put((t, t["normal"]))
+            self.addlog("Toutes les aiguilles en position normale" + (" sauf %s (réservée(s) par un trajet en cours)" % ", ".join(pris) if pris else ""))
         elif path == "/api/tco/assign": self.assign(b["id"], b.get("name"))
         elif path == "/api/reglages":
             try: v = float(str(b.get("marge_queue_cm", "")).replace(",", "."))

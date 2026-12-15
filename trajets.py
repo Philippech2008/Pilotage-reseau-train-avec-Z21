@@ -86,6 +86,7 @@ class Trajets:
         self.env, self.appr = env, appr
         self.runs = {}                # train -> run
         self.post = []                # actions a l'arrivee programmees : [(heure, train, action, mode, duree)]
+        self.aig = {}                 # enclenchement : aiguille -> train dont le trajet l'a positionnee (jusqu'a ce qu'il l'ait franchie)
         self.reserved = {}            # canton -> train
         self.res = {}                 # train -> (statut, numero) du dernier trajet termine (ok / fail / cancel)
         self.serial = 0
@@ -201,15 +202,16 @@ class Trajets:
             for p in sorted([x for x in self.post if x[0] <= now], key=lambda x: x[0]):
                 self.post.remove(p)
                 if act: act.fire(p[1], p[2], p[3], p[4], why="(à l’arrivée)")
+        self._aig_release()
         for train in list(self.runs):
             run = self.runs.get(train)
             if not run: continue
             st = run["state"]
             if st != "PREP": self._track_x(run, now)
             if st == "PREP":
-                self._prepare(run)
+                conflit = self._prepare(run)                # voie prise par un autre trajet : pas d'ordre d'aiguille, le depart se fera en attente (HOLD)
                 waiting = self._pre_tick(run, now)          # delai avant depart (annonce, sifflet, corne...)
-                if all(e.turnout_state(t) == p for t, p in self._needed(run)):
+                if conflit or all(e.turnout_state(t) == p for t, p, _ in self._needed(run)):
                     if waiting: run["why"] = "départ dans %d s" % max(1, round(run["pre"]["delai"] - (now - run["t_start"]))); continue
                     run["t_move"] = now; self._begin(run)
                 elif now - run["t_start"] > PREP_S:
@@ -412,7 +414,8 @@ class Trajets:
     def _reserve(self, run):
         """Reservation glissante : canton actuel et deux suivants, tant qu'ils sont libres."""
         train = run["train"]; path = run["path"]; i = run["idx"]
-        for j in range(i, min(max(i + 3, self._reach(run) + 1), len(path))):
+        far = max([path.index(af, i) for _, _, af in self._needed(run) if af in path[i:]] or [i])   # refoulement : aiguilles commandees plus loin
+        for j in range(i, min(max(i + 3, self._reach(run) + 1, far + 1), len(path))):
             b = path[j]
             if self.reserved.get(b) == train: continue
             if j > i and self._blocked(run, b): break
@@ -427,7 +430,7 @@ class Trajets:
         while j + 1 < len(path):
             for lk in e.links.get(path[j], {}).get(str(outs[j]), []):
                 if lk["to"] == path[j + 1]:
-                    need += [(tid, pos_) for tid, pos_ in lk["cond"] if e.controllable(tid)]
+                    need += [(tid, pos_, path[j + 1]) for tid, pos_ in lk["cond"] if e.controllable(tid)]
             if e.is_zone(path[j + 1]): j += 1; continue
             if w <= 0 or ext >= 2: break
             L = e.block_len(path[j])
@@ -436,12 +439,57 @@ class Trajets:
             j += 1; ext += 1
         return need
 
+    def owner(self, tid):
+        """Train dont le trajet a reserve l'aiguille (enclenchement), ou None."""
+        o = self.aig.get(tid)
+        return o if o in self.runs else None
+
+    def _command(self, run, tid, pos, after):
+        """Commande une aiguille pour ce trajet, avec enclenchement. None si l'ordre est parti (ou deja en position),
+        sinon (genre, raison, train genant) : genre "occ" = la voie n'est pas (encore) a nous, "turn" = aiguille verrouillee."""
+        e = self.env; train = run["train"]
+        if self.reserved.get(after) != train:                      # jamais d'ordre tant que la voie au-dela n'est pas reservee pour ce train
+            rv = self.reserved.get(after)
+            return ("occ", "aiguille %s : %s réservé pour le trajet de %s" % (tid, after, rv) if rv else "aiguille %s : %s non réservé" % (tid, after), rv)
+        o = self.owner(tid)
+        if o and o != train: return ("occ", "aiguille %s réservée par le trajet de %s (%s)" % (tid, o, self._aig_why(tid, o)), o)
+        if e.turnout_state(tid) != pos and not e.set_turnout(tid, pos, train):
+            return ("turn", getattr(e, "lockwhy", "aiguille %s verrouillée" % tid), None)
+        self.aig[tid] = train
+        return None
+
+    def _aig_why(self, tid, t):
+        """Pourquoi l'aiguille reste reservee pour le train t (diagnostic du journal)."""
+        e = self.env; r = self.runs.get(t)
+        if r and tid in {x for x, _, _ in self._needed(r)}: return "itinéraire établi pour lui, il ne l’a pas encore franchie"
+        for b in sorted(getattr(e, "touch", {}).get(tid, ())):
+            if self.reserved.get(b) == t and e.occupant(b) != t: return "itinéraire établi vers %s" % b
+        return "en cours de libération"
+
+    def _aig_release(self):
+        """Libere l'enclenchement d'une aiguille des que son train n'en a plus besoin : elle n'est plus sur son itineraire a parcourir
+        (ni sortie du canton actuel, ni vers un canton reserve devant lui ou il n'est pas encore entre). Une fois la tete passee,
+        c'est le verrouillage physique (train sur l'aiguille : queue estimee d'apres la longueur du train) qui la protege."""
+        e = self.env; touch = getattr(e, "touch", {})
+        need = {}
+        for t, r in self.runs.items():
+            for tid, _, _ in self._needed(r): need.setdefault(t, set()).add(tid)
+        for tid, t in list(self.aig.items()):
+            if t not in self.runs: del self.aig[tid]; continue
+            if tid in need.get(t, ()): continue
+            if any(self.reserved.get(b) == t and e.occupant(b) != t for b in touch.get(tid, ())): continue
+            del self.aig[tid]
+
     def _prepare(self, run):
-        """Positionne les aiguilles au fur et a mesure : a l'entree dans un canton, celles de sa sortie."""
-        e = self.env
-        for tid, pos in self._needed(run):
-            if e.turnout_state(tid) != pos and not e.set_turnout(tid, pos, run["train"]):
-                run["why"] = getattr(e, "lockwhy", "aiguille verrouillée"); run["kind"] = "turn"
+        """Positionne les aiguilles au fur et a mesure : a l'entree dans un canton, celles de sa sortie.
+        True si une aiguille ne peut pas etre commandee parce que la voie est a un autre trajet (le train devra attendre)."""
+        conflit = False
+        for tid, pos, after in self._needed(run):
+            r = self._command(run, tid, pos, after)
+            if r:
+                run["kind"], run["why"] = r[0], r[1]
+                if r[0] == "occ": run["blocker"] = r[2]; conflit = True
+        return conflit
 
     def _next_ok(self, run, strict=False):
         e = self.env; train = run["train"]; i = run["idx"]; path = run["path"]
@@ -458,12 +506,14 @@ class Trajets:
             if r: run["why"] = "%s %s" % (nb, r); run["kind"] = "occ"; run["blocker"] = run.get("_bl"); return False
             if self.reserved.get(nb) != train: run["why"] = "%s non réservé" % nb; run["kind"] = "occ"; return False
         late = strict or time.time() - run["t_move"] > TURN_GRACE
-        for tid, pos in self._needed(run):
-            if e.turnout_state(tid) != pos:
-                sent = e.set_turnout(tid, pos, train)
-                if not sent:                                  # verrouillee (train a cheval...) : inutile d'attendre, on s'arrete au marqueur
-                    run["why"] = getattr(e, "lockwhy", "aiguille %s verrouillée" % tid); run["kind"] = "turn"; return False
-                if late: run["why"] = "aiguille %s pas encore en position" % tid; run["kind"] = "turn"; return False
+        for tid, pos, after in self._needed(run):
+            r = self._command(run, tid, pos, after)
+            if r:                                             # voie d'un autre trajet (attente) ou aiguille verrouillee (train a cheval...) : on s'arrete au marqueur
+                run["kind"], run["why"] = r[0], r[1]
+                if r[0] == "occ": run["blocker"] = r[2]
+                return False
+            if e.turnout_state(tid) != pos and late:
+                run["why"] = "aiguille %s pas encore en position" % tid; run["kind"] = "turn"; return False
         return True
 
     def _reroute(self, run):
@@ -476,6 +526,11 @@ class Trajets:
         if not r: return False
         newp, newo, req = r
         if any(cost(b) >= BIG for b in newp[1:]) : return False
+        if newp == path[i:]: return False                    # meme itineraire : ce n'est pas un deroutage, le train doit attendre
+        essai = dict(run, path=path[:i] + newp, outs=run["outs"][:i] + newo + [None])
+        for tid, pos, after in self._needed(essai):            # les aiguilles du nouvel itineraire doivent etre disponibles
+            o = self.owner(tid)
+            if (o and o != train) or e.turnout_lock(tid, train): return False
         old = " > ".join(path[i + 1:-1]) or "—"
         run["path"] = path[:i] + newp; run["outs"] = run["outs"][:i] + newo + [None]
         e.addlog("%s : %s, déroutage : %s au lieu de %s" % (train, run["why"], " > ".join(newp[1:-1]) or "—", old))
@@ -517,6 +572,7 @@ class Trajets:
 
     def _release(self, train):
         for b in [b for b, t in self.reserved.items() if t == train]: del self.reserved[b]
+        for tid in [k for k, t in self.aig.items() if t == train]: del self.aig[tid]
 
     def _finish(self, train, msg):
         run = self.runs.pop(train, None); self._release(train)
