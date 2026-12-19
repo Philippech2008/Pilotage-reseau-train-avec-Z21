@@ -18,7 +18,7 @@ from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.67"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.68"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
