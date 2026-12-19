@@ -108,11 +108,13 @@ On y trouve aussi l'**étalonnage de la vitesse** et **du freinage** (voir [Loco
 
 **Inertie logicielle** : durée pour passer de 0 à 100 km/h et de 100 à 0 km/h (0 = désactivée), pour des démarrages et des changements d'allure progressifs. « Anticiper les ralentissements » commence à freiner assez tôt pour être à la bonne vitesse en entrant dans un canton limité.
 
-**Longueur du train** : longueur des wagons seuls, et de quel côté de la loco ils sont attelés (à l'arrière : tirés en marche avant ; à l'avant : poussés en marche avant). La longueur de la loco s'ajoute toute seule. Grâce à elle, un canton n'est libéré que quand la fin du convoi l'a quitté, les aiguilles ne bougent pas sous un train à cheval, et en marche arrière les wagons sont pris en compte pour l'arrêt. **Type de convoi** : marchandises (arrêt en bout de canton), voyageurs (1re voiture devant le quai), autorail (centré sur le quai).
+**Longueur du train** : longueur des wagons seuls, et de quel côté de la loco ils sont attelés (à l'arrière : tirés en marche avant ; à l'avant : poussés en marche avant). La longueur de la loco s'ajoute toute seule. Le champ **km/h max wagons** donne la vitesse maximale des wagons attelés à cette loco : elle plafonne tous ses déplacements automatiques (glisser-déposer, trajets, séquences, table horaire, nettoyage), mais pas la conduite au pupitre ; elle ne s'applique que si la longueur des wagons n'est pas nulle. Grâce à elle, un canton n'est libéré que quand la fin du convoi l'a quitté, les aiguilles ne bougent pas sous un train à cheval, et en marche arrière les wagons sont pris en compte pour l'arrêt. **Type de convoi** : marchandises (arrêt en bout de canton), voyageurs (1re voiture devant le quai), autorail (centré sur le quai).
 
 **Gares** : une gare regroupe plusieurs cantons sous un nom (sélection multiple avec Ctrl + clic). Comme arrivée, le logiciel choisit le canton libre le plus proche et en change si un autre train l'occupe entre-temps ; comme départ, la loco peut être sur n'importe lequel de ses cantons.
 
 **Trajets en cours** : suivi, et annulation du trajet d'une loco.
+
+**Train de nettoyage** : choisir la loco (posée sur le canton de départ), le canton de départ et la vitesse, puis **▶ Marche**. La loco parcourt sans fin tous les cantons, l'un après l'autre, en évitant ceux qui sont occupés ou réservés par les autres trains, et les prend dès qu'ils se libèrent. Chaque étape est un trajet ordinaire. Destination choisie : celle qui fait passer par le plus de cantons pas encore parcourus. Après 30 s d'attente devant un canton occupé, elle change de destination. Un tour est fini quand tous les cantons accessibles ont été parcourus ; un nouveau tour commence, sauf si « un seul tour » est coché. La carte affiche le tour, les cantons parcourus et ceux qui restent. **⏹ Arrêt** arrête le train ; l'arrêt d'urgence ou la coupure de la voie arrêtent aussi le nettoyage.
 
 ### Séquences
 
@@ -211,7 +213,7 @@ Toute la configuration est dans des fichiers JSON du dossier du logiciel :
 | `trajets.json`, `sequences.json`, `horaires.json` | Trajets, séquences et tables horaires |
 | `signaux.json`, `actions.json` | Signaux, marqueurs d'action |
 | `distances.json`, `longueurs*.json` | Mesures et longueurs des cantons |
-| `trains.json`, `longueur_wagons.json`, `types_train.json`, `cote_wagons.json` | Trains posés et composition |
+| `trains.json`, `longueur_wagons.json`, `vitesse_wagons.json`, `types_train.json`, `cote_wagons.json` | Trains posés et composition |
 | `web/fonds/` | Images de fond du TCO |
 
 Les fichiers absents sont créés au besoin.

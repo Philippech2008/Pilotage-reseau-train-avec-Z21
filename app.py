@@ -13,11 +13,12 @@ from trajets import Trajets
 OTHER_END = {1: 2, 2: 1}
 from sequences import Sequences
 from horaires import Horaires
+from nettoyage import Nettoyage
 from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.65"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.67"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -111,6 +112,7 @@ class App:
         self.gares = json.load(open(self.gpath, encoding="utf-8")) if os.path.exists(self.gpath) else []
         self.seqpath = os.path.join(BASE, "sequences.json")
         self.hor = Horaires(self, os.path.join(BASE, "horaires.json"))
+        self.net = Nettoyage(self)
         self.seqdefs = {"seqs": [], "anims": []}
         if os.path.exists(self.seqpath):
             try: self.seqdefs.update(json.load(open(self.seqpath, encoding="utf-8")))
@@ -139,6 +141,9 @@ class App:
         self.tpath = os.path.join(BASE, "types_train.json")
         self.ttype = json.load(open(self.tpath, encoding="utf-8")) if os.path.exists(self.tpath) else {}
         self.cwpath = os.path.join(BASE, "cote_wagons.json")             # train -> "arriere" (defaut) | "avant" : cote de la loco ou sont attelés les wagons
+        self.vwpath = os.path.join(BASE, "vitesse_wagons.json")        # nom de loco -> vitesse maxi (km/h) de ses wagons attelés
+        try: self.vwag = {k: float(v) for k, v in json.load(open(self.vwpath, encoding="utf-8")).items()} if os.path.exists(self.vwpath) else {}
+        except Exception: self.vwag = {}
         self.cwag = json.load(open(self.cwpath, encoding="utf-8")) if os.path.exists(self.cwpath) else {}
         self.tails = {}                                 # canton -> {"train", "cm"} (distance restant a parcourir avant liberation)
         self._tail_t = time.time()
@@ -319,9 +324,9 @@ class App:
             elif kind == "power":
                 self.power = d["state"]; self.addlog("Voie : " + d["state"])
                 if d["state"] == "on" and getattr(self, "_zero_pending", False): self._zero_pending = False; self.zero_all("retour du courant", 0)
-                if d["state"] != "on": self.zero_all("voie coupée"); self.hor.suspend("voie coupée"); self.eta.abort("voie coupée"); self.fre.abort("voie coupée"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
+                if d["state"] != "on": self.zero_all("voie coupée"); self.hor.suspend("voie coupée"); self.net.stop("arrêté (voie coupée)", annuler=False); self.eta.abort("voie coupée"); self.fre.abort("voie coupée"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
             elif kind == "estop":
-                if not self.estop: self.zero_all("arrêt d’urgence"); self.hor.suspend("arrêt d’urgence")
+                if not self.estop: self.zero_all("arrêt d’urgence"); self.hor.suspend("arrêt d’urgence"); self.net.stop("arrêté (arrêt d’urgence)", annuler=False)
                 self.estop = True; self.addlog("Arrêt d’urgence actif"); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
             elif kind == "system":
                 st = d["state"]
@@ -842,7 +847,10 @@ class App:
             if c != cur["speed"]: self._loco({"addr": ad, "speed": c, "_int": True})
             if abs(nv - tg) < 1e-6: self.gov.pop(tr, None)
     def vmax_loco(self, train):
-        return next((l.get("vmax") for l in self.cfg["locos"] if l["name"] == train), None)
+        """Vitesse maxi (km/h) du convoi : celle de la loco, limitee par celle de ses wagons s'il en a (longueur des wagons > 0)."""
+        v = next((l.get("vmax") for l in self.cfg["locos"] if l["name"] == train), None)
+        w = self.vwag.get(train) if self.wagons_len(train) > 0 else None
+        return min(x for x in (v, w) if x) if (v or w) else None
     def vmax_block(self, block, sens=None):
         """Vitesse maxi (km/h) du canton, dans le sens 'A' (vers l'extremite 1) ou 'B' ; vmax_A / vmax_B sinon la valeur commune 'vmax'."""
         m = self.marq.get(block) or {}
@@ -856,7 +864,7 @@ class App:
             time.sleep(0.1)
             try:
                 with self.lock: self._anti_parasite(time.time())
-                self.eta.tick(time.time()); self.fre.tick(time.time()); self.appr.tick(time.time()); self.traj.tick(time.time()); self.automes.tick(time.time()); self._gov_tick(time.time()); self._tail_tick(time.time()); self.seq.tick(time.time()); self.hor.tick(time.time()); self.sig.tick(time.time()); self.act.tick(time.time())
+                self.eta.tick(time.time()); self.fre.tick(time.time()); self.appr.tick(time.time()); self.traj.tick(time.time()); self.automes.tick(time.time()); self._gov_tick(time.time()); self._tail_tick(time.time()); self.seq.tick(time.time()); self.hor.tick(time.time()); self.net.tick(time.time()); self.sig.tick(time.time()); self.act.tick(time.time())
             except Exception as e: self.addlog("Étalonnage : erreur %s" % e)
 
     # ---- aiguilles ------------------------------------------------------
@@ -900,7 +908,8 @@ class App:
                     "cwag": {l["name"]: self.cwag.get(l["name"], "arriere") for l in self.cfg["locos"]},
                     "seq": dict(self.seq.snapshot(), defs=self.seqdefs["seqs"], anims=self.seqdefs["anims"]),
                     "horaires": self.hor.snapshot(),
-                    "ltrain": {l["name"]: self.train_len(l["name"]) for l in self.cfg["locos"]}, "lwagons": {l["name"]: self.wagons_len(l["name"]) for l in self.cfg["locos"]},
+                    "nettoyage": self.net.snapshot(),
+                    "ltrain": {l["name"]: self.train_len(l["name"]) for l in self.cfg["locos"]}, "lwagons": {l["name"]: self.wagons_len(l["name"]) for l in self.cfg["locos"]}, "vwagons": self.vwag,
                     "frein_connu": {n: {k: v["tau"] for k, v in d.items()} for n, d in self.frein.items() if d},
                     "occ": {b: t for t, d in self.tracker.trains.items() for b in d["blocks"]}}
 
@@ -950,7 +959,7 @@ class App:
         elif path == "/api/stop":
             self.zt.stop()                                # traction d'abord : c'est elle qui fait rouler les trains
             if self.zt is not self.z: self.z.stop()
-            self.addlog("ARRÊT D’URGENCE envoyé"); self.zero_all("arrêt d’urgence"); self.hor.suspend("arrêt d’urgence"); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
+            self.addlog("ARRÊT D’URGENCE envoyé"); self.zero_all("arrêt d’urgence"); self.hor.suspend("arrêt d’urgence"); self.net.stop("arrêté (arrêt d’urgence)", annuler=False); self.eta.abort("arrêt d’urgence"); self.fre.abort("arrêt d’urgence"); self.appr.cancel_all(); self.automes.stop("interrompue (voie coupée ou arrêt d’urgence)"); self.traj.cancel_all(); self.seq.cancel_all(); self.gov.clear()
         elif path == "/api/loco": self._loco(b)
         elif path == "/api/turnout":
             why = self.turnout_lock(b["id"], None) if not b.get("force") else None
@@ -1130,6 +1139,13 @@ class App:
             if err: return err
         elif path == "/api/seq/stop": self.seq.stop(b["name"])
         elif path == "/api/seq/stopall": self.seq.stop_all()
+        elif path == "/api/nettoyage/start":
+            err = self.net.start(b.get("loco"), b.get("canton") or None, b.get("vitesse"), b.get("un_tour"))
+            if err: return err
+            with self.lock: self.bump()
+        elif path == "/api/nettoyage/stop":
+            self.net.stop("arrêté")
+            with self.lock: self.bump()
         elif path.startswith("/api/horaires/"):
             H = self.hor; act = path.rsplit("/", 1)[1]
             if act == "save": err = H.save_table(b.get("table") or {}, b.get("old"))
@@ -1179,8 +1195,16 @@ class App:
             if n not in self.addr_by_name or cm < 0 or cm > 1500: return "Longueur invalide."
             if cm: self.ltrain[n] = cm
             else: self.ltrain.pop(n, None)
+            if "vmax" in b:
+                try: vw = float(str(b.get("vmax") or 0).replace(",", "."))
+                except ValueError: return "Vitesse des wagons invalide."
+                if vw and not 5 <= vw <= 400: return "Vitesse des wagons entre 5 et 400 km/h (vide = pas de limite)."
+                if vw: self.vwag[n] = vw
+                else: self.vwag.pop(n, None)
+                ed._dump(self.vwag, self.vwpath)
             json.dump(self.ltrain, open(self.lpath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-            self.addlog("%s : wagons %.0f cm + loco %.0f cm = convoi %.0f cm" % (n, self.wagons_len(n), self.loco_len(n), self.train_len(n)))
+            self.addlog("%s : wagons %.0f cm + loco %.0f cm = convoi %.0f cm%s" % (n, self.wagons_len(n), self.loco_len(n), self.train_len(n),
+                        " ; vitesse maxi des wagons %g km/h" % self.vwag[n] if self.vwag.get(n) and self.wagons_len(n) > 0 else ""))
         elif path == "/api/trajet/cancel": self.traj.cancel(b["train"])
         elif path == "/api/trajet/save":
             d = {"name": b["name"].strip(), "start": b.get("start") or "", "dest": b["dest"], "via": [v for v in b.get("via", []) if v],

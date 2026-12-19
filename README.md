@@ -11,6 +11,7 @@ Logiciel de pilotage de réseau de train miniature pour centrale **Roco / Fleisc
 - **Conduite manuelle** : pupitres de locos (vitesse en km/h réels, sens, fonctions F0–F28).
 - **Trajets automatiques** : recherche du chemin, positionnement des aiguilles, réservation des cantons, ralentissement et arrêt précis au marqueur, arrêt avant un canton occupé, gares à plusieurs voies, prise en compte de la longueur du train, inertie logicielle, actions avant le départ (délai, annonce, sifflet…).
 - **Séquences et animations** : enchaînements de trajets, pauses, choix au hasard, boucles, plusieurs trains en même temps.
+- **Train de nettoyage** : une loco parcourt automatiquement tous les cantons libres, en s'intercalant dans le trafic.
 - **Table horaire** : départs de trajets et de séquences à heure fixe sur une horloge accélérée, avec gestion des retards et tableau des départs.
 - **Étalonnage des locos** : courbe de vitesse (avant / arrière) et freinage, mesurés automatiquement sur un circuit d'étalonnage paramétrable.
 - **Mesure automatique des longueurs** de cantons.

@@ -91,10 +91,14 @@ pre{white-space:pre-wrap;font-size:12px;margin:0}input[type=search]{width:100%;p
 <div class="mut">Départ / arrivée / passage : « Arrivée » = canton où la loco s’arrête. « Passer par » = canton obligatoire (facultatif).</div></div>
 <div class="card"><b>Inertie logicielle</b><div class="mut" style="margin:6px 0">Départs et changements d’allure progressifs : durée en secondes pour passer de 0 à 100 km/h (plus c’est petit, plus la loco réagit vite ; 0 = désactivée). Vaut pour les trajets ; l’arrêt au marqueur a sa propre rampe.</div>
 <div class="row"><label class="mut">Accélération : 0→100 km/h en</label><input id="tia" inputmode="decimal" style="width:70px;padding:6px"><span class="mut">s</span><span class="mut">s</span><label class="mut">Freinage : 100→0 km/h en</label><input id="tid" inputmode="decimal" style="width:70px;padding:6px"><span class="mut">s</span><label class="mut"><input type="checkbox" id="tian" checked> anticiper les ralentissements</label><button id="tiok">Appliquer</button></div></div>
-<div class="card"><b>Longueur du train</b><div class="mut" style="margin:6px 0">Longueur des <b>wagons seuls</b> (cm), pour la loco choisie en haut ; la longueur de la loco (onglet Locos) s’y ajoute automatiquement. Un canton n’est libéré (logiquement) que lorsque la fin du convoi l’a quitté, les aiguilles ne bougent pas tant qu’un train est à cheval, et en marche arrière les wagons sont pris en compte pour l’arrêt et le ralentissement. 0 = loco seule.</div>
+<div class="card"><b>Longueur du train</b><div class="mut" style="margin:6px 0">Longueur des <b>wagons seuls</b> (cm), pour la loco choisie en haut ; la longueur de la loco (onglet Locos) s’y ajoute automatiquement. Un canton n’est libéré (logiquement) que lorsque la fin du convoi l’a quitté, les aiguilles ne bougent pas tant qu’un train est à cheval, et en marche arrière les wagons sont pris en compte pour l’arrêt et le ralentissement. 0 = loco seule. <b>km/h max wagons</b> : vitesse maximale des wagons attelés à cette loco (vide = pas de limite) ; elle plafonne tous ses déplacements automatiques (glisser-déposer, trajets, séquences, table horaire, nettoyage), pas la conduite au pupitre.</div>
 <div class="row" style="margin-bottom:6px"><select id="tltype" class="sp"><option value="fret">Type de convoi : marchandises / standard (arrêt en bout de canton)</option><option value="voy">Type de convoi : voyageurs tractés (1re voiture devant le quai)</option><option value="auto">Type de convoi : autorail (centre du quai)</option></select><button id="tltok">Enregistrer le type</button></div>
-<div class="row"><span id="tlinfo" class="mut sp"></span><input id="tlcm" inputmode="decimal" placeholder="cm de wagons" style="width:120px;padding:6px"><button id="tlok">Enregistrer</button></div>
+<div class="row"><span id="tlinfo" class="mut sp"></span><input id="tlcm" inputmode="decimal" placeholder="cm de wagons" style="width:120px;padding:6px"><input id="tlvm" inputmode="decimal" placeholder="km/h max wagons" title="Vitesse maximale des wagons attelés : elle plafonne tous les déplacements automatiques de ce convoi (glisser-déposer, trajets, séquences, table horaire, nettoyage). Vide = pas de limite. Ignorée si 0 cm de wagons." style="width:130px;padding:6px"><button id="tlok">Enregistrer</button></div>
 <div class="row" style="margin-top:6px"><select id="tlcote" class="sp"><option value="arriere">Wagons attelés à l’ARRIÈRE de la loco : elle les tire en marche avant, les pousse en marche arrière</option><option value="avant">Wagons attelés à l’AVANT de la loco (côté de sa face avant) : elle les pousse en marche avant, les tire en marche arrière</option></select></div></div>
+<div class="card"><b>Train de nettoyage</b> <span id="nst2" class="mut"></span><div class="mut" style="margin:6px 0">Une loco parcourt sans fin tous les cantons, l’un après l’autre, en évitant ceux qui sont occupés ou réservés par les autres trains : elle les prend dès qu’ils se libèrent. Chaque étape est un trajet ordinaire (attentes, aiguilles, réservations). La loco doit être posée sur le canton de départ (clic droit sur le TCO). Si elle attend plus de 30 s qu’un canton se libère, elle change de destination. Un tour est fini quand tous les cantons accessibles ont été parcourus ; un nouveau tour commence, sauf si « un seul tour » est coché. L’arrêt d’urgence ou la coupure de la voie arrêtent le nettoyage.</div>
+<div class="row"><select id="nlo" class="sp"></select><select id="nca" class="sp"></select><label class="mut">Vitesse <input id="nvi" inputmode="decimal" value="40" style="width:60px;padding:6px"> km/h</label><label class="mut"><input type="checkbox" id="n1"> un seul tour</label></div>
+<div class="row" style="margin-top:8px"><button id="ngo">▶ Marche</button><button id="nstp">⏹ Arrêt</button><span class="sp"></span></div>
+<div id="ninfo" class="mut" style="margin-top:6px"></div></div>
 <div class="card"><b>Gares</b><div class="mut" style="margin:6px 0">Une gare regroupe plusieurs cantons sous un nom. Choisie comme arrivée d’un trajet, le logiciel prend le canton libre (le plus proche, avec un marqueur d’arrêt) et en change si un autre train l’occupe avant. Choisie comme départ, elle accepte une loco posée sur n’importe lequel de ses cantons.</div>
 <div class="row"><input id="gan" placeholder="Nom de la gare" class="sp" style="padding:8px"><button id="gasv">Enregistrer</button></div>
 <div class="row" style="margin-top:6px"><select id="gac" multiple size="6" class="sp"></select></div><div class="mut">Sélection multiple : Ctrl + clic (ou appui long sur tablette).</div>
@@ -148,7 +152,7 @@ pre{white-space:pre-wrap;font-size:12px;margin:0}input[type=search]{width:100%;p
 </main>
 <script src="/tco_dessin.js"></script>
 <script>
-const PAGE_VERSION="3.65";   // doit correspondre a APP_VERSION dans app.py
+const PAGE_VERSION="3.67";   // doit correspondre a APP_VERSION dans app.py
 const $=s=>document.querySelector(s);let CFG,S={locos:{},turnouts:{},blocks:{},invert:{},occ:{},trains:{},approche:{armes:{},en_cours:{}}};
 const api=(p,b)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on')});
@@ -464,9 +468,10 @@ $('#tjpd').oninput=tjpSum;
 function tjpSet(p){TJP=p&&p.actions?p.actions.map(a=>Object.assign({},a)):[];TJF=p&&p.fin?p.fin.map(a=>Object.assign({},a)):[];$('#tjpd').value=p&&p.delai?p.delai:'';$('#tjfoff').checked=!p||p.eteindre!==false;tjpDraw();if(p)$('#tjpre').open=true}
 tjpDraw();
 $('#tjgo').onclick=()=>{if(!$('#tjd').value)return alert('Choisissez l’arrivée.');tjGo($('#tjl').value,{start:$('#tjst').value,dest:$('#tjd').value,via:[$('#tjv').value],vmax:$('#tjm').value.replace(',','.'),sens:$('#tjs').value,pre:tjpGet()})};
-$('#tjl').onchange=()=>{$('#tlcm').value='';updTj.l=null};
+$('#tjl').onchange=()=>{$('#tlcm').value='';updTj.l=null;updTj.vm=null};
 $('#tltok').onclick=()=>api('/api/type_train',{train:$('#tjl').value,type:$('#tltype').value});
-$('#tlok').onclick=()=>api('/api/longueur_train',{train:$('#tjl').value,cm:$('#tlcm').value});
+$('#tlok').onclick=async()=>{const n=$('#tjl').value,c=$('#tlcm').value.trim(),v=$('#tlvm').value.trim();
+ const r=await (await api('/api/longueur_train',{train:n,cm:c!==''?c:Math.round((S.lwagons||{})[n]||0),vmax:v})).json();if(!r.ok)return alert(r.error||'Erreur');$('#tlcm').value='';updTj.vm=null};
 $('#tlcote').onchange=()=>api('/api/cote_wagons',{train:$('#tjl').value,cote:$('#tlcote').value});
 $('#tiok').onclick=()=>api('/api/inertie',{acc:$('#tia').value,dec:$('#tid').value,anticip:$('#tian').checked});
 $('#gasv').onclick=async()=>{const r=await (await api('/api/gare/save',{name:$('#gan').value,cantons:[...$('#gac').selectedOptions].map(o=>o.value)})).json();if(!r.ok)alert(r.error||'Erreur');else $('#gan').value=''};
@@ -561,10 +566,27 @@ function updGa(){const G=S.gares||[],k=JSON.stringify(G);if(updGa.k===k)return;u
  $('#galist').innerHTML=G.length?G.map((g,i)=>`<div class="row" style="margin:4px 0"><span class="sp"><b>🚉 ${g.name}</b> <span class="mut">${g.cantons.join(', ')}</span></span><button data-ge="${i}">✎</button><button data-gx="${i}">✕</button></div>`).join(''):'<span class="mut">Aucune.</span>';
  $('#galist').querySelectorAll('[data-ge]').forEach(b=>b.onclick=()=>{const g=G[+b.dataset.ge];$('#gan').value=g.name;[...$('#gac').options].forEach(o=>o.selected=g.cantons.includes(o.value))});
  $('#galist').querySelectorAll('[data-gx]').forEach(b=>b.onclick=()=>{if(confirm('Supprimer cette gare ?'))api('/api/gare/delete',{name:G[+b.dataset.gx].name})})}
-function updTj(){const T=S.trajets;if(!T||!CFG)return;updGa();
+// ---- Train de nettoyage --------------------------------------------------------------------------------------
+function fillNet(){if(!CFG)return;const L=CFG.locos.filter(l=>l.courbe).map(l=>l.name),B=CFG.blocks.filter(b=>!b.zone).map(b=>b.name).sort((x,y)=>x.localeCompare(y,'fr',{numeric:true}));
+ const k=JSON.stringify([L,B]);if(fillNet.k===k)return;fillNet.k=k;
+ const keep=(id,h)=>{const e=$(id),v=e.value;e.innerHTML=h;if(v&&[...e.options].some(o=>o.value==v))e.value=v};
+ keep('#nlo','<option value="">— loco de nettoyage —</option>'+L.map(n=>`<option value="${escH(n)}">${escH(n)}</option>`).join(''));
+ keep('#nca','<option value="">— canton de départ : là où est la loco —</option>'+B.map(n=>`<option value="${escH(n)}">${escH(n)}</option>`).join(''))}
+$('#ngo').onclick=async()=>{const r=await (await api('/api/nettoyage/start',{loco:$('#nlo').value,canton:$('#nca').value,vitesse:$('#nvi').value,un_tour:$('#n1').checked})).json();if(!r.ok)alert(r.error||'Erreur')};
+$('#nstp').onclick=()=>api('/api/nettoyage/stop',{});
+function updNet(){const N=S.nettoyage;if(!N)return;fillNet();
+ $('#ngo').disabled=N.on;$('#nstp').disabled=!N.on;['#nlo','#nca','#nvi','#n1'].forEach(i=>$(i).disabled=N.on);
+ if(N.on&&N.train&&$('#nlo').value!==N.train)$('#nlo').value=N.train;
+ $('#nst2').textContent=N.on?'— en marche':'';
+ const ina=Object.keys(N.inaccessibles||{});
+ $('#ninfo').innerHTML=N.train?(`<b>${escH(N.train)}</b> ${N.on?'à '+N.vit+' km/h, ':''}tour ${N.tour} : ${N.faits}/${N.total} cantons parcourus, ${N.etapes} étape(s)${N.msg?' — '+escH(N.msg):''}`
+  +(N.on&&N.restants.length?`<div>Restent : ${N.restants.map(escH).join(', ')}</div>`:'')
+  +(ina.length?`<div>Inaccessibles dans ce tour : ${ina.map(c=>escH(c)+' <span title="'+escH(N.inaccessibles[c])+'">ⓘ</span>').join(', ')}</div>`:'')):''}
+function updTj(){const T=S.trajets;if(!T||!CFG)return;updGa();updNet();
  {const n=$('#tjl').value,L=(S.ltrain||{})[n];if(n&&S.ttype&&document.activeElement!==$('#tltype')&&updTj.tn!==n+S.ttype[n]){updTj.tn=n+S.ttype[n];$('#tltype').value=S.ttype[n]||'fret'}
   if(n&&S.cwag&&document.activeElement!==$('#tlcote'))$('#tlcote').value=S.cwag[n]||'arriere';
-  if(n&&L!=null&&document.activeElement!==$('#tlcm')){$('#tlinfo').textContent=n+' : wagons '+Math.round((S.lwagons||{})[n]||0)+' cm + loco '+Math.round(L-((S.lwagons||{})[n]||0))+' cm = convoi '+Math.round(L)+' cm'}}const run=T.en_cours||{};
+  if(n&&L!=null&&document.activeElement!==$('#tlcm')){const lw=(S.lwagons||{})[n]||0,vw=(S.vwagons||{})[n];$('#tlinfo').textContent=n+' : wagons '+Math.round(lw)+' cm + loco '+Math.round(L-lw)+' cm = convoi '+Math.round(L)+' cm'+(vw?(lw>0?' — vitesse maxi des wagons : '+vw+' km/h':' — vitesse maxi des wagons '+vw+' km/h (inactive : pas de wagons)'):'');
+   if(updTj.vm!==n&&document.activeElement!==$('#tlvm')){updTj.vm=n;$('#tlvm').value=vw||''}}}const run=T.en_cours||{};
  $('#tjrun').innerHTML=Object.keys(run).length?Object.entries(run).map(([n,r])=>`<div><b>${n}</b> : ${ETAT[r.etat]||r.etat}${r.raison?' : '+r.raison:''} — ${r.canton} → ${r.vers} (${r.reste} canton(s) restant(s))</div>`).join(''):'Aucun.'+Object.entries(T.dernier||{}).map(([n,m])=>`<div class="mut">${n} : ${m}</div>`).join('');
  if(T.inertie&&document.activeElement!==$('#tia')&&document.activeElement!==$('#tid')&&!$('#tia').value){$('#tia').value=T.inertie.acc_s;$('#tid').value=T.inertie.dec_s;$('#tian').checked=T.inertie.anticip!==false}
  const k=JSON.stringify(T.defs||[]);if(k!==updTj.k){updTj.k=k;$('#tjdefs').innerHTML=(T.defs||[]).length?(T.defs).map((d,i)=>`<div class="row" style="margin:4px 0"><span class="sp"><b>${d.name}</b> <span class="mut">${d.start?d.start+' ':''}→ ${d.dest}${d.via&&d.via.length?' via '+d.via.join(', '):''}${d.vmax?' ≤'+d.vmax+' km/h':''}${d.sens?' · départ vers '+d.sens:''}${d.pre&&(d.pre.delai||d.pre.actions.length)?' · ⏱ départ après '+d.pre.delai+' s'+(d.pre.actions.length?' ('+d.pre.actions.map(a=>escH(a.action)).join(', ')+')':''):''}${d.pre&&(d.pre.fin||[]).length?' · à l’arrivée : '+d.pre.fin.map(a=>escH(a.action)).join(', '):''}${d.pre&&d.pre.eteindre?' · extinction à l’arrivée':''}</span></span><button data-i="${i}" class="tjr">▶ avec la loco choisie</button><button data-i="${i}" class="tje" title="Recopier ce trajet dans le formulaire pour le modifier">✎</button><button data-i="${i}" class="tjx">✕</button></div>`).join(''):'<span class="mut">Aucun.</span>';
