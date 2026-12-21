@@ -18,7 +18,7 @@ from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.68"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.69"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -756,6 +756,16 @@ class App:
     def moving(self, train):
         cur = self.locos.get(self.addr_by_name.get(train)); return bool(cur and cur["speed"] > 0)
 
+    def dist_in(self, o, b):
+        """Distance (cm) parcourue par la tete du train o depuis son entree dans le canton b, ou None si inconnue.
+        Si la tete est deja plus loin (b n'est occupe que par la queue), elle a traverse tout b : longueur de b
+        + chemin fait au-dela (longueur de b inconnue : chemin fait au-dela seulement, valeur prudente)."""
+        h = self.hx.get(o)
+        if not h: return None
+        if h[0] == b: return h[1]
+        tb = self.tracker.trains.get(o, {}).get("blocks") or []
+        if b in tb and h[0] in tb: return (self.canton_len(b) or 0.0) + h[1]
+        return None
     def _near_turnout(self, o, b, tid):
         """Le train o (autre que le demandeur), dans le canton b, peut-il etre sur l'aiguille tid ?
         - il s'en approche (aiguille a l'extremite vers laquelle il avance) : oui s'il roule ;
@@ -764,7 +774,7 @@ class App:
         ends = self.tend.get(tid, {}).get(b)
         me = self.tracker.moving_end(o, b) if o in self.tracker.trains else None
         if not ends or me is None: return self.moving(o)
-        h = self.hx.get(o); x = h[1] if h and h[0] == b else None
+        x = self.dist_in(o, b)
         behind = len(ends) > 1 or me not in ends
         ahead = me in ends
         if ahead and self.moving(o): return True
