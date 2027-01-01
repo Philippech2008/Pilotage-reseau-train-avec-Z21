@@ -172,6 +172,8 @@ Un **marqueur d'action** déclenche une fonction du décodeur (sifflet, cloche, 
 - **Actions disponibles** : la liste des noms d'actions (modifiable).
 - **Marqueurs d'action** : où et quand.
 - **Fonction de chaque action pour une loco** : chaque décodeur étant différent, on indique pour chaque loco quelle fonction (F0–F28) correspond à quelle action ; **Tester** la déclenche.
+- **Sons et annonces** : une action peut aussi (ou seulement) jouer un **son sur l'ordinateur** — un fichier audio (MP3, WAV, OGG, M4A, ajouté depuis cette carte) et/ou une **annonce lue à voix haute** par la synthèse vocale du navigateur. Le texte peut contenir des variables remplacées au moment de l'annonce, pour qu'elle corresponde au train : `{convoi}` (libellé de la table horaire, sinon nom de la loco), `{train}`, `{canton}`, `{gare}`, `{destination}`, `{heure}`. Exemple : « Le train {convoi} à destination de {destination} entre en gare, voie {canton}. » Si un fichier et un texte sont donnés, le fichier (un carillon) est joué d'abord. Un **son propre à une loco** (colonnes de la carte « Fonction de chaque action pour une loco ») remplace le son commun. Les sons se déclenchent comme les autres actions : marqueurs d'action, actions avant le départ ou à l'arrivée d'un trajet.
+- **Haut-parleur 🔊** (en haut de l'écran) : les sons sont joués par le navigateur des écrans où il est activé (par exemple le PC relié aux enceintes). Après le rechargement d'une page, un clic sur l'écran peut être nécessaire avant que le navigateur accepte de jouer un son.
 
 ### Éditeur
 
@@ -215,6 +217,7 @@ Toute la configuration est dans des fichiers JSON du dossier du logiciel :
 | `distances.json`, `longueurs*.json` | Mesures et longueurs des cantons |
 | `trains.json`, `longueur_wagons.json`, `vitesse_wagons.json`, `types_train.json`, `cote_wagons.json` | Trains posés et composition |
 | `web/fonds/` | Images de fond du TCO |
+| `sons/` | Fichiers son des annonces |
 
 Les fichiers absents sont créés au besoin.
 

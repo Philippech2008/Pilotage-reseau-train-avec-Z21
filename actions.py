@@ -1,6 +1,11 @@
 """Marqueurs d'action : declenchent une fonction du decodeur (sifflet, cloche, phares...) quand la loco atteint un point d'un canton.
 
-actions.json = {"catalogue": [noms d'actions], "locos": {loco: {action: numero de fonction}}, "marqueurs": [...]}
+actions.json = {"catalogue": [noms d'actions], "locos": {loco: {action: numero de fonction}}, "marqueurs": [...],
+                "sons": {action: {"fichier": nom dans sons/, "texte": phrase lue a voix haute}},
+                "sons_locos": {loco: {action: {"fichier", "texte"}}}}   (son propre a un train : remplace le son commun)
+Une action peut commander une fonction du decodeur (DCC), jouer un son sur l'ordinateur (fichier audio et/ou annonce
+lue par la synthese vocale du navigateur), ou les deux. Le texte peut contenir {train}, {convoi}, {canton}, {gare},
+{destination}, {heure} : l'annonce correspond ainsi au train qui la declenche.
 marqueur = {"id", "canton", "sens": "A" | "B" | "AB", "cm": distance depuis l'entree du canton (position de la loco), "action", "mode": "impulsion" | "on" | "off", "duree": s}
 Le point est mesure comme pour les autres marqueurs : depuis l'entree du canton dans le sens de marche (A = vers l'extremite 1, B = vers l'extremite 2).
 """
@@ -45,7 +50,16 @@ class Actions:
                            "cm": cm, "action": m["action"], "mode": m.get("mode") if m.get("mode") in MODES else "impulsion",
                            "duree": max(0.2, min(30.0, float(str(m.get("duree") or 2).replace(",", "."))))})
             except (KeyError, ValueError, TypeError): pass
-        return {"catalogue": cat, "locos": locos, "marqueurs": mq}
+        def son(x):
+            x = x or {}
+            f = str(x.get("fichier") or "").strip(); t = str(x.get("texte") or "").strip()[:400]
+            return {"fichier": f, "texte": t} if (f or t) else None
+        sons = {a: v for a, v in ((a, son(x)) for a, x in (d.get("sons") or {}).items()) if a in cat and v}
+        sl = {}
+        for n, m in (d.get("sons_locos") or {}).items():
+            mm = {a: v for a, v in ((a, son(x)) for a, x in (m or {}).items()) if a in cat and v}
+            if mm: sl[n] = mm
+        return {"catalogue": cat, "locos": locos, "marqueurs": mq, "sons": sons, "sons_locos": sl}
 
     def save(self, d):
         new = self._clean({**self.d, **d})
@@ -58,13 +72,19 @@ class Actions:
     # ---- declenchement ---------------------------------------------------------
     def on_move(self, train): self.fired[train] = set()
 
-    def fire(self, train, action, mode="impulsion", duree=2.0, why=""):
+    def son(self, train, action):
+        """Son de l'action pour ce train : le sien s'il en a un, sinon le son commun, sinon None."""
+        return (self.d["sons_locos"].get(train) or {}).get(action) or self.d["sons"].get(action)
+
+    def fire(self, train, action, mode="impulsion", duree=2.0, why="", canton=None):
         e = self.env
         fn = (self.d["locos"].get(train) or {}).get(action)
+        son = self.son(train, action)
+        if son and mode != "off" and hasattr(e, "annonce"): e.annonce(train, action, son, canton, why)
         if fn is None:
-            if (train, action) not in self.warned:
-                self.warned.add((train, action)); e.addlog("%s : aucune fonction définie pour l’action « %s » (onglet Actions)" % (train, action))
-            return False
+            if not son and (train, action) not in self.warned:
+                self.warned.add((train, action)); e.addlog("%s : ni fonction ni son définis pour l’action « %s » (onglet Actions)" % (train, action))
+            return bool(son)
         a = e.addr_by_name.get(train)
         if a is None: return False
         e._loco({"addr": a, "func": fn, "on": mode != "off", "_int": True})
@@ -86,6 +106,6 @@ class Actions:
             s = "A" if me == 1 else "B"; done = self.fired.setdefault(tr, set())
             for m in self.d["marqueurs"]:
                 if m["canton"] == b and s in m["sens"] and m["id"] not in done and x >= m["cm"]:
-                    done.add(m["id"]); self.fire(tr, m["action"], m["mode"], m["duree"], "à %.0f cm dans %s (sens %s)" % (m["cm"], b, s))
+                    done.add(m["id"]); self.fire(tr, m["action"], m["mode"], m["duree"], "à %.0f cm dans %s (sens %s)" % (m["cm"], b, s), canton=b)
 
     def snapshot(self): return self.d

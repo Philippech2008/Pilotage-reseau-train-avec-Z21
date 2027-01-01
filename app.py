@@ -1,5 +1,5 @@
 """Pilotage Z21 - V1 : serveur local + interface web."""
-import argparse, collections, json, os, shutil, queue, threading, time, webbrowser
+import argparse, base64, collections, json, os, re, shutil, queue, threading, time, urllib.parse, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import z21 as zl
 from tracker import Tracker
@@ -18,11 +18,14 @@ from mesure_auto import AutoMesure
 from signaux import Signaux
 from actions import Actions
 import editeur as ed
-APP_VERSION = "3.69"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
+APP_VERSION = "3.70"          # doit correspondre a PAGE_VERSION dans web/index.html (sinon l'interface demande de relancer)
 import liaisons
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
+
+SON_RE = r"[A-Za-z0-9_.-]{1,60}\.(mp3|wav|ogg|m4a|MP3|WAV|OGG|M4A)"
+SON_MIME = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg", "m4a": "audio/mp4"}
 
 class App:
     def __init__(self, cfgpath, ip=None):
@@ -756,6 +759,29 @@ class App:
     def moving(self, train):
         cur = self.locos.get(self.addr_by_name.get(train)); return bool(cur and cur["speed"] > 0)
 
+    # ---- sons et annonces (joues par le navigateur des ecrans dont le haut-parleur est active) ----------------
+    def sons_dir(self): return os.path.join(BASE, "sons")
+    def sons_fichiers(self):
+        d = self.sons_dir()
+        return sorted(f for f in os.listdir(d) if re.fullmatch(SON_RE, f)) if os.path.isdir(d) else []
+    def annonce_vars(self, train, canton=None):
+        """Variables des annonces : {train}, {convoi}, {canton}, {gare}, {destination}, {heure}."""
+        tb = self.train_blocks(train) if train in self.tracker.trains else []
+        canton = canton or (tb[-1] if tb else "")
+        gare_de = lambda c: next((g["name"] for g in self.gares if c in g.get("cantons", [])), "")
+        convoi = next((d.get("label") for d in getattr(self.hor, "deps", []) if d.get("loco") == train and d.get("etat") == "parti" and d.get("label")), "") or train
+        run = self.traj.runs.get(train); dest = ""
+        if run: dest = run.get("gare") or gare_de(run["path"][-1]) or run["path"][-1]
+        heure = self.hor.snapshot()["heure"] if self.hor.etat != "arret" else time.strftime("%H:%M")
+        return {"train": train or "", "convoi": convoi or "", "canton": canton, "gare": gare_de(canton) or canton, "destination": dest, "heure": heure}
+    def annonce(self, train, action, son, canton=None, why=""):
+        v = self.annonce_vars(train, canton)
+        texte = re.sub(r"\{(\w+)\}", lambda m: str(v.get(m.group(1), m.group(0))), son.get("texte") or "")
+        self._audio_n = getattr(self, "_audio_n", 0) + 1
+        self.audio = [a for a in getattr(self, "audio", []) if time.time() - a["t"] < 120][-19:] + [
+            {"id": self._audio_n, "t": time.time(), "train": train, "action": action, "fichier": son.get("fichier") or "", "texte": texte}]
+        self.addlog("%s : 🔊 %s%s%s" % (train, action, " — « %s »" % texte if texte else "", " (%s)" % son["fichier"] if son.get("fichier") else "") + (" " + why if why else ""))
+
     def dist_in(self, o, b):
         """Distance (cm) parcourue par la tete du train o depuis son entree dans le canton b, ou None si inconnue.
         Si la tete est deja plus loin (b n'est occupe que par la queue), elle a traverse tout b : longueur de b
@@ -919,6 +945,7 @@ class App:
                     "seq": dict(self.seq.snapshot(), defs=self.seqdefs["seqs"], anims=self.seqdefs["anims"]),
                     "horaires": self.hor.snapshot(),
                     "nettoyage": self.net.snapshot(),
+                    "audio": [a for a in getattr(self, "audio", []) if time.time() - a["t"] < 60], "sons_fichiers": self.sons_fichiers(),
                     "ltrain": {l["name"]: self.train_len(l["name"]) for l in self.cfg["locos"]}, "lwagons": {l["name"]: self.wagons_len(l["name"]) for l in self.cfg["locos"]}, "vwagons": self.vwag,
                     "frein_connu": {n: {k: v["tau"] for k, v in d.items()} for n, d in self.frein.items() if d},
                     "occ": {b: t for t, d in self.tracker.trains.items() for b in d["blocks"]}}
@@ -1122,7 +1149,29 @@ class App:
         elif path == "/api/actions/test":
             if b.get("loco") not in self.addr_by_name: return "Loco inconnue."
             if not self.act.fire(b["loco"], b.get("action"), b.get("mode") or "impulsion", float(b.get("duree") or 2), "(test)"):
-                return "Aucune fonction définie pour cette action sur cette loco."
+                return "Ni fonction ni son définis pour cette action sur cette loco."
+            with self.lock: self.bump()
+        elif path == "/api/sons/test":            # essai d'un son (onglet Actions), avec un train pour les variables
+            son = {"fichier": b.get("fichier") or "", "texte": b.get("texte") or ""}
+            if not (son["fichier"] or son["texte"]): return "Ni fichier ni texte."
+            self.annonce(b.get("loco") or "Train d’essai", b.get("action") or "Essai", son, None, "(test)")
+            with self.lock: self.bump()
+        elif path == "/api/sons/envoi":
+            m = re.match(r"data:[^;,]*;base64,(.*)$", b.get("data") or "", re.S)
+            nom = re.sub(r"[^A-Za-z0-9_.-]+", "_", os.path.basename(str(b.get("nom") or "")))[:60]
+            if not m or not re.fullmatch(SON_RE, nom): return "Fichier non reconnu : MP3, WAV, OGG ou M4A."
+            raw = base64.b64decode(m.group(1))
+            if len(raw) > 20 * 1024 * 1024: return "Fichier trop lourd (20 Mo maximum)."
+            os.makedirs(self.sons_dir(), exist_ok=True)
+            with open(os.path.join(self.sons_dir(), nom), "wb") as f: f.write(raw)
+            self.addlog("Son ajouté : %s (%d ko)" % (nom, len(raw) // 1024))
+            with self.lock: self.bump()
+            return {"fichier": nom}
+        elif path == "/api/sons/supprimer":
+            nom = str(b.get("nom") or "")
+            if not re.fullmatch(SON_RE, nom) or nom not in self.sons_fichiers(): return "Fichier inconnu."
+            os.remove(os.path.join(self.sons_dir(), nom)); self.addlog("Son supprimé : %s" % nom)
+            with self.lock: self.bump()
         elif path == "/api/signal/mode":
             err = self.sig.set_mode(b.get("id"), b.get("mode"), b.get("aspect"))
             if err: return err
@@ -1425,6 +1474,12 @@ def make_handler(app):
                 body = ("\n".join(rows)).replace(".", ",").encode("utf-8-sig")
                 self.send_response(200); self.send_header("Content-Type", "text/csv; charset=utf-8")
                 self.send_header("Content-Disposition", "attachment; filename=longueurs_cantons.csv")
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+            if self.path.startswith("/sons/"):
+                nom = urllib.parse.unquote(self.path[6:].split("?")[0])
+                if not re.fullmatch(SON_RE, nom) or nom not in app.sons_fichiers(): return self.send_error(404)
+                body = open(os.path.join(app.sons_dir(), nom), "rb").read()
+                self.send_response(200); self.send_header("Content-Type", SON_MIME[nom.rsplit(".", 1)[1].lower()])
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
             if self.path.startswith("/fonds/"):
                 p, mime = ed.fond_path(BASE, self.path[7:].split("?")[0])

@@ -15,7 +15,7 @@ Logiciel de pilotage de réseau de train miniature pour centrale **Roco / Fleisc
 - **Table horaire** : départs de trajets et de séquences à heure fixe sur une horloge accélérée, avec gestion des retards et tableau des départs.
 - **Étalonnage des locos** : courbe de vitesse (avant / arrière) et freinage, mesurés automatiquement sur un circuit d'étalonnage paramétrable.
 - **Mesure automatique des longueurs** de cantons.
-- **Signaux à 3 feux** automatiques, **marqueurs d'action** (sifflet, cloche… à un point donné d'un canton).
+- **Signaux à 3 feux** automatiques, **marqueurs d'action** (sifflet, cloche… à un point donné d'un canton), **sons et annonces en gare** joués par l'ordinateur (fichiers audio ou synthèse vocale, adaptés au train).
 - **Aiguilles talonnables** (adresse 0) suivies par le logiciel.
 - Rétrosignalisation **LocoNet, CAN et R-Bus** ; seconde Z21 facultative dédiée à la traction.
 - **Mode simulation** : tout s'essaie sans matériel.
