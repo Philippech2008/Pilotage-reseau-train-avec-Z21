@@ -27,7 +27,7 @@ input[type=range]{width:100%;height:36px}.fns{display:flex;flex-wrap:wrap;gap:5p
 pre{white-space:pre-wrap;font-size:12px;margin:0}input[type=search]{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);margin-bottom:8px}
 </style></head><body>
 <header>
- <span id="dot"></span><span id="st">…</span><span id="hclk" title="Horloge de la table horaire (onglet Horaires)" style="display:none;margin-left:10px;padding:2px 10px;border-radius:8px;background:#1e3a5f;color:#fff;font:600 18px/1.4 ui-monospace,Consolas,monospace;cursor:pointer"></span>
+ <span id="dot"></span><span id="st">…</span><button id="spk" title="Haut-parleur des annonces sur CET écran : les sons et annonces (onglet Actions) sont joués par le navigateur des écrans où il est activé." style="margin-left:8px;padding:2px 10px;min-height:0">🔇</button><span id="hclk" title="Horloge de la table horaire (onglet Horaires)" style="display:none;margin-left:10px;padding:2px 10px;border-radius:8px;background:#1e3a5f;color:#fff;font:600 18px/1.4 ui-monospace,Consolas,monospace;cursor:pointer"></span>
  <button id="pw">Voie</button><button id="detach" title="Ouvre l’onglet courant dans une nouvelle fenêtre (à placer par exemple sur un second écran)">⧉ Nouvelle fenêtre</button><button id="estop">ARRÊT D’URGENCE</button>
 </header>
 <nav><button data-t="drive" class="on">Conduite</button><button data-t="tco">TCO</button><button data-t="turn">Aiguilles</button><button data-t="blk">Cantons</button><button data-t="mes">Mesures</button><button data-t="tj">Trajets</button><button data-t="sq">Séquences</button><button data-t="hr">Horaires</button><button data-t="mq">Marqueurs</button><button data-t="lc">Locos</button><button data-t="sg">Signaux</button><button data-t="ac">Actions</button><button data-t="log">Journal</button></nav>
@@ -148,13 +148,17 @@ pre{white-space:pre-wrap;font-size:12px;margin:0}input[type=search]{width:100%;p
 <section id="sg"><div class="mut" style="margin-bottom:8px">Signaux à 3 feux (décodeur à 4 sorties = 2 adresses). Mode <b>Auto</b> : <b>vert</b> si les deux cantons devant sont libres, <b>jaune</b> si le prochain est libre mais pas le suivant, <b>rouge</b> si le prochain est occupé, si l’aiguille de sortie n’est pas en position, ou si un arrêt est programmé (train en pause en gare). Les couleurs ne s’inversent pas : utilisez « Tester les sorties » pour vérifier quelle sortie allume quel feu, puis réglez la correspondance.</div><div id="sgl"></div><div class="row"><button id="sgadd">Ajouter un signal</button><button id="sgsave" class="on">Enregistrer la configuration</button></div></section>
 <section id="ac"><div class="card"><div class="mut" style="margin-bottom:8px">Un <b>marqueur d’action</b> déclenche une fonction du décodeur (sifflet, cloche, phares…) quand la loco atteint un point d’un canton. La distance se compte en cm depuis l’entrée du canton dans le sens de marche (sens A = vers la gauche ou le haut, B = vers la droite ou le bas), pour la position de la <b>loco</b>. Chaque loco a sa propre correspondance action → fonction, car les décodeurs ne sont pas identiques.</div>
 <h3>Actions disponibles</h3><div class="row"><input id="acc" style="flex:1;min-width:250px;padding:6px"><button id="accs">Enregistrer la liste</button></div><div class="mut">Noms séparés par des virgules.</div></div>
+<div class="card"><h3>Sons et annonces</h3><div class="mut" style="margin-bottom:8px">Une action peut aussi (ou seulement) jouer un <b>son sur l’ordinateur</b> : un fichier audio (MP3, WAV, OGG, M4A) et/ou une <b>annonce lue à voix haute</b> par la synthèse vocale du navigateur. Le texte peut contenir des variables remplacées au moment de l’annonce, pour qu’elle corresponde au train qui la déclenche : <b>{convoi}</b> (libellé de la table horaire, sinon nom de la loco), <b>{train}</b> (nom de la loco), <b>{canton}</b>, <b>{gare}</b>, <b>{destination}</b> (gare ou canton d’arrivée du trajet), <b>{heure}</b> (horloge de la table horaire si elle tourne). Exemple : « Le train {convoi} à destination de {destination} entre en gare, voie {canton}. Éloignez-vous de la bordure du quai. » Si un fichier et un texte sont donnés, le fichier (un carillon par exemple) est joué d’abord. Un son propre à une loco se règle plus bas (il remplace le son commun). Les sons sont joués par les écrans dont le <b>haut-parleur 🔊</b> (en haut) est activé.</div>
+<div class="row"><label class="mut">Ajouter des fichiers son : <input type="file" id="sonf" accept=".mp3,.wav,.ogg,.m4a,audio/*" multiple></label><span id="sonl" class="mut"></span></div>
+<table id="sont" style="width:100%;margin-top:8px"></table>
+<div class="row" style="margin-top:8px"><span class="sp"></span><button id="sonsave" class="on">Enregistrer les sons</button></div></div>
 <div class="card"><h3>Marqueurs d’action</h3><table id="amt"></table><div class="row" style="margin-top:8px"><button id="amadd">Ajouter un marqueur</button><button id="amsave" class="on">Enregistrer les marqueurs</button></div></div>
 <div class="card"><h3>Fonction de chaque action pour une loco</h3><div class="row"><select id="alsel" style="padding:6px"></select><button id="alsave" class="on">Enregistrer pour cette loco</button></div><table id="alt" style="margin-top:8px"></table></div></section>
 <section id="log"><div class="card"><pre id="lg"></pre></div></section>
 </main>
 <script src="/tco_dessin.js"></script>
 <script>
-const PAGE_VERSION="3.69";   // doit correspondre a APP_VERSION dans app.py
+const PAGE_VERSION="3.70";   // doit correspondre a APP_VERSION dans app.py
 const $=s=>document.querySelector(s);let CFG,S={locos:{},turnouts:{},blocks:{},invert:{},occ:{},trains:{},approche:{armes:{},en_cours:{}}};
 const api=(p,b)=>fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on')});
@@ -217,7 +221,7 @@ async function poll(){try{const r=await fetch('/api/state');S=await r.json();
  $('#st').textContent=(S.link?'Z21 connectée':'Z21 injoignable')+(p?' · '+p:'')+(S.estop?' · ARRÊT':'')+(S.sys&&S.sys.volt?' · '+S.sys.volt+' V':'')+(S.traction?' · traction : '+(S.traction.link?(S.traction.power=='on'?'voie ON':'voie '+(S.traction.power||'?')):'injoignable'):'');
  if(S.traction&&!S.traction.link)$('#dot').style.background='var(--wn)';
  $('#pw').textContent=S.power==='on'?'Voie OFF':'Voie ON';$('#pw').classList.toggle('on',S.power==='on');
- updPups();updTurn();updBlk();updTco();updMes();updAm();updEta();if($('#lc').classList.contains('on')){updGuide();if(!$('#lctab').children.length)buildLc()}updFre();updTj();updSq();updHr();try{updSg();updAc()}catch(e){}$('#lg').textContent=(S.log||[]).join('\n')}catch(e){$('#dot').style.background='var(--ko)';$('#st').textContent='Serveur injoignable'}setTimeout(poll,500)}
+ updPups();updTurn();updBlk();updTco();updMes();updAm();updEta();if($('#lc').classList.contains('on')){updGuide();if(!$('#lctab').children.length)buildLc()}updFre();updTj();updSq();updHr();try{updAudio()}catch(e){}try{updSg();updAc()}catch(e){}$('#lg').textContent=(S.log||[]).join('\n')}catch(e){$('#dot').style.background='var(--ko)';$('#st').textContent='Serveur injoignable'}setTimeout(poll,500)}
 
 let TCO=null,tz=+localStorage.getItem('tz')||1,tedit=false;
 const NS='http://www.w3.org/2000/svg',mk=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
@@ -677,11 +681,12 @@ function acBuild(){if(!ACD)return;const cat=ACD.catalogue,bl=CFG.blocks.map(b=>b
   <td><select data-k="canton">${acOpt(bl.map(b=>[b,b]),m.canton)}</select></td><td><select data-k="sens">${acOpt([['AB','A et B'],['A','A'],['B','B']],m.sens)}</select></td>
   <td><input data-k="cm" value="${m.cm}" inputmode="decimal" style="width:70px"></td><td><select data-k="action">${acOpt(cat.map(a=>[a,a]),m.action)}</select></td>
   <td><select data-k="mode">${acOpt([['impulsion','impulsion'],['on','marche'],['off','arrêt']],m.mode)}</select></td><td><input data-k="duree" value="${m.duree}" inputmode="decimal" style="width:55px"></td><td><button data-del="1">✕</button></td></tr>`).join('');
+ sonBuild();
  $('#alsel').innerHTML=CFG.locos.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(l=>`<option>${escH(l.name)}</option>`).join('');acLoco()}
-function acLoco(){const n=$('#alsel').value,l=CFG.locos.find(x=>x.name==n);if(!l){$('#alt').innerHTML='';return}const m=ACD.locos[n]||{},F=l.functions||{};
+function acLoco(){const n=$('#alsel').value,l=CFG.locos.find(x=>x.name==n);if(!l){$('#alt').innerHTML='';return}const m=ACD.locos[n]||{},F=l.functions||{},SL=(ACD.sons_locos||{})[n]||{};
  const opts=[['','—']].concat(Array.from({length:29},(_,k)=>[k,'F'+k+(F[k]?' · '+F[k]:'')]));
- $('#alt').innerHTML='<tr><th>Action</th><th>Fonction</th><th></th></tr>'+ACD.catalogue.map(a=>`<tr><td>${escH(a)}</td><td><select data-a="${escH(a)}">${acOpt(opts,m[a]==null?'':m[a])}</select></td><td><button data-t="${escH(a)}">Tester</button></td></tr>`).join('')}
-function updAc(){if(!S.actions||!CFG)return;const sg=JSON.stringify(S.actions);if(!acDirty&&sg!==acSig&&!$('#ac').contains(document.activeElement)){acSig=sg;ACD=JSON.parse(sg);acBuild()}}
+ $('#alt').innerHTML='<tr><th>Action</th><th>Fonction</th><th>Son propre à cette loco</th><th>Annonce propre à cette loco</th><th></th></tr>'+ACD.catalogue.map(a=>{const x=SL[a]||{};return `<tr><td>${escH(a)}</td><td><select data-a="${escH(a)}">${acOpt(opts,m[a]==null?'':m[a])}</select></td><td><select data-ls="fichier" data-la="${escH(a)}">${sonOpts(x.fichier)}</select></td><td><input data-ls="texte" data-la="${escH(a)}" value="${escH(x.texte||'')}" placeholder="(son commun)" style="width:100%;min-width:220px;padding:5px"></td><td><button data-t="${escH(a)}">Tester</button></td></tr>`}).join('')}
+function updAc(){updAudio();if(!S.actions||!CFG)return;if(updAc.f!==JSON.stringify(S.sons_fichiers)){updAc.f=JSON.stringify(S.sons_fichiers);if(ACD&&!$('#sont').contains(document.activeElement))sonBuild()}const sg=JSON.stringify(S.actions);if(!acDirty&&sg!==acSig&&!$('#ac').contains(document.activeElement)){acSig=sg;ACD=JSON.parse(sg);acBuild()}}
 $('#amt').onchange=e=>{const t=e.target,tr=t.closest('tr');if(!tr||!t.dataset.k)return;ACD.marqueurs[+tr.dataset.i][t.dataset.k]=t.value;acDirty=true};
 $('#amt').onclick=e=>{const b=e.target.closest('button[data-del]');if(!b)return;ACD.marqueurs.splice(+b.closest('tr').dataset.i,1);acDirty=true;acBuild()};
 $('#amadd').onclick=()=>{if(!ACD)return;ACD.marqueurs.push({id:'M'+(Date.now()%100000),canton:CFG.blocks[0].name,sens:'AB',cm:50,action:ACD.catalogue[0],mode:'impulsion',duree:2});acDirty=true;acBuild()};
@@ -689,11 +694,41 @@ const acSave=async()=>{const r=await (await api('/api/actions/save',{data:ACD}))
 $('#amsave').onclick=acSave;
 $('#accs').onclick=async()=>{if(!ACD)return;ACD.catalogue=$('#acc').value.split(',').map(x=>x.trim()).filter(Boolean);if(await acSave())acBuild()};
 $('#alsel').onchange=acLoco;
-$('#alt').onchange=e=>{const t=e.target,n=$('#alsel').value;if(!t.dataset.a)return;const m=ACD.locos[n]=ACD.locos[n]||{};if(t.value==='')delete m[t.dataset.a];else m[t.dataset.a]=+t.value;acDirty=true};
+$('#alt').onchange=e=>{const t=e.target,n=$('#alsel').value;
+ if(t.dataset.ls){const SL=ACD.sons_locos=ACD.sons_locos||{},m=SL[n]=SL[n]||{},x=m[t.dataset.la]=m[t.dataset.la]||{};x[t.dataset.ls]=t.value;if(!x.fichier&&!x.texte)delete m[t.dataset.la];if(!Object.keys(m).length)delete SL[n];acDirty=true;return}
+ if(!t.dataset.a)return;const m=ACD.locos[n]=ACD.locos[n]||{};if(t.value==='')delete m[t.dataset.a];else m[t.dataset.a]=+t.value;acDirty=true};
 $('#alsave').onclick=acSave;
-$('#alt').onclick=async e=>{const b=e.target.closest('button[data-t]');if(!b)return;const n=$('#alsel').value,m=(ACD.locos[n]||{})[b.dataset.t];if(m==null){alert('Choisissez d’abord une fonction pour cette action.');return}
+$('#alt').onclick=async e=>{const b=e.target.closest('button[data-t]');if(!b)return;const n=$('#alsel').value,m=(ACD.locos[n]||{})[b.dataset.t],so=((ACD.sons_locos||{})[n]||{})[b.dataset.t]||(ACD.sons||{})[b.dataset.t];if(m==null&&!so){alert('Choisissez d’abord une fonction ou un son pour cette action.');return}
  if(acDirty&&!await acSave())return;const r=await (await api('/api/actions/test',{loco:n,action:b.dataset.t,mode:'impulsion',duree:2})).json();if(!r.ok)alert(r.error||'Erreur')};
 
+// ---- sons et annonces -----------------------------------------------------------------------------------------
+let SPK=false;try{SPK=localStorage.getItem('pz21_hp')==='1'}catch(e){}
+let audLast=null,audQ=[],audBusy=false;
+function spkShow(){$('#spk').textContent=SPK?'🔊':'🔇';$('#spk').style.opacity=SPK?1:.6}
+$('#spk').onclick=()=>{SPK=!SPK;try{localStorage.setItem('pz21_hp',SPK?'1':'0')}catch(e){}spkShow();
+ if(SPK){try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(' '),{volume:0}))}catch(e){}}};   // debloque le son (geste de l'utilisateur)
+spkShow();
+function audVoice(){try{const V=speechSynthesis.getVoices();return V.find(v=>/^fr(-|_)FR/i.test(v.lang))||V.find(v=>/^fr/i.test(v.lang))}catch(e){}}
+function audNext(){if(audBusy||!audQ.length)return;audBusy=true;const a=audQ.shift();
+ const dire=()=>{if(!a.texte){audBusy=false;return audNext()}try{const u=new SpeechSynthesisUtterance(a.texte);u.lang='fr-FR';const v=audVoice();if(v)u.voice=v;u.rate=.95;
+   u.onend=u.onerror=()=>{audBusy=false;audNext()};speechSynthesis.speak(u)}catch(e){audBusy=false;audNext()}};
+ if(a.fichier){const au=new Audio('/sons/'+encodeURIComponent(a.fichier));au.onended=au.onerror=dire;au.play().catch(dire)}else dire()}
+function updAudio(){const L=S.audio||[];if(audLast===null){audLast=L.reduce((m,a)=>Math.max(m,a.id),0);return}
+ for(const a of L)if(a.id>audLast){audLast=a.id;if(SPK){audQ.push(a);audNext()}}}
+function sonOpts(v){return '<option value="">— pas de fichier —</option>'+(S.sons_fichiers||[]).concat(v&&!(S.sons_fichiers||[]).includes(v)?[v]:[]).map(f=>`<option value="${escH(f)}"${f==v?' selected':''}>${escH(f)}</option>`).join('')}
+function sonBuild(){if(!ACD)return;const so=ACD.sons=ACD.sons||{};
+ $('#sont').innerHTML='<tr><th style="text-align:left">Action</th><th style="text-align:left">Fichier</th><th style="text-align:left">Annonce (texte lu)</th><th></th></tr>'+ACD.catalogue.map(a=>{const x=so[a]||{};return `<tr data-a="${escH(a)}"><td><b>${escH(a)}</b></td><td><select data-s="fichier">${sonOpts(x.fichier)}</select></td><td style="width:60%"><input data-s="texte" value="${escH(x.texte||'')}" placeholder="(pas d’annonce)" style="width:100%;padding:5px"></td><td><button data-play="1" title="Écouter (avec la loco choisie plus bas pour les variables)">▶</button></td></tr>`}).join('');
+ const F=S.sons_fichiers||[];$('#sonl').innerHTML=F.length?'Fichiers : '+F.map(f=>`${escH(f)} <button data-pf="${escH(f)}" style="padding:0 6px;min-height:0">▶</button><button data-df="${escH(f)}" style="padding:0 6px;min-height:0">✕</button>`).join(' · '):'aucun fichier'}
+$('#sont').onchange=e=>{const t=e.target,tr=t.closest('tr[data-a]');if(!tr||!t.dataset.s)return;const so=ACD.sons=ACD.sons||{},x=so[tr.dataset.a]=so[tr.dataset.a]||{};x[t.dataset.s]=t.value;if(!x.fichier&&!x.texte)delete so[tr.dataset.a];acDirty=true};
+$('#sont').onclick=async e=>{const b=e.target.closest('button[data-play]');if(!b)return;const tr=b.closest('tr'),x=(ACD.sons||{})[tr.dataset.a]||{};
+ if(!SPK)alert('Activez d’abord le haut-parleur 🔊 en haut de l’écran pour entendre le son ici.');
+ const r=await (await api('/api/sons/test',{action:tr.dataset.a,fichier:x.fichier||'',texte:x.texte||'',loco:$('#alsel').value})).json();if(!r.ok)alert(r.error||'Erreur')};
+$('#sonl').onclick=async e=>{const p=e.target.closest('[data-pf]'),d=e.target.closest('[data-df]');
+ if(p){if(!SPK)alert('Activez d’abord le haut-parleur 🔊 en haut de l’écran.');api('/api/sons/test',{action:'Essai',fichier:p.dataset.pf})}
+ if(d&&confirm('Supprimer le fichier '+d.dataset.df+' ?')){const r=await (await api('/api/sons/supprimer',{nom:d.dataset.df})).json();if(!r.ok)alert(r.error||'Erreur');setTimeout(sonBuild,800)}};
+$('#sonf').onchange=async e=>{for(const f of e.target.files){const data=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.readAsDataURL(f)});
+  const r=await (await api('/api/sons/envoi',{nom:f.name,data})).json();if(!r.ok)alert(f.name+' : '+(r.error||'Erreur'))}e.target.value='';setTimeout(sonBuild,800)};
+$('#sonsave').onclick=async()=>{if(await acSave())sonBuild()};
 // ---- onglet Locos : parc, creation, guide d'etalonnage ----
 const escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lcOld=null;
